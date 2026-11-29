@@ -35,8 +35,7 @@ const ENABLED =
 const MODE = process.env.NEXT_COMPAT_MODE ?? "plain"
 const FROM_PARENT = process.env.NEXT_COMPAT_FROM_PARENT === "1"
 const BASE_PATH = process.env.NEXT_COMPAT_BASE_PATH === "1"
-// Webpack's own prerenderer fails on this route before generation runs.
-const INDEX_REGRESSION =
+const REGRESSION_CASE =
   VERSION === "16.4.6" && BUNDLER === "turbopack" && MODE === "plain"
 const DIST_DIR = MODE === "adapter" ? ".compat-next-final" : ".compat-next"
 const EXACT_NEXT_VERSION = /^16\.\d+\.\d+$/
@@ -229,7 +228,8 @@ test.skipIf(!ENABLED)(
       cpSync(join(ROOT, "tests", "fixtures", "compatibility"), consumer, {
         recursive: true,
       })
-      if (INDEX_REGRESSION) {
+      if (REGRESSION_CASE) {
+        // Webpack's prerenderer fails on this route before generation runs.
         const pageDir = join(consumer, "app", "index", "extra")
         mkdirSync(pageDir, { recursive: true })
         cpSync(join(consumer, "index-page.tsx"), join(pageDir, "page.tsx"))
@@ -292,6 +292,14 @@ test.skipIf(!ENABLED)(
       expect(await run([next, "build", "--help"], consumer)).toContain(
         `--${BUNDLER}`
       )
+      if (REGRESSION_CASE) {
+        await run([next, "typegen"], consumer)
+        expect(
+          existsSync(join(consumer, DIST_DIR, "types", "routes.d.ts"))
+        ).toBe(true)
+        expect(existsSync(join(consumer, "app", "%5Fllms"))).toBe(false)
+        expect(existsSync(join(consumer, "public", "llms.txt"))).toBe(false)
+      }
       if (FROM_PARENT) {
         cpSync(join(consumer, "bunfig.toml"), join(temp, "bunfig.toml"))
         writeFileSync(
@@ -338,7 +346,7 @@ test.skipIf(!ENABLED)(
       const markdown = (file: string) =>
         readFileSync(join(publicDir, file), "utf8")
       expect(markdown("index.md")).toContain("COMPAT_PUBLIC_HOME")
-      if (INDEX_REGRESSION) {
+      if (REGRESSION_CASE) {
         expect(markdown("index/extra.md")).toContain("COMPAT_NESTED_INDEX")
       }
       expect(markdown("notes/alpha.md")).toContain("COMPAT_MD_NOTE_alpha")
@@ -438,6 +446,16 @@ test.skipIf(!ENABLED)(
         } finally {
           await invalid.stop()
         }
+      }
+      if (REGRESSION_CASE) {
+        // Keep the real build's manifests and remove an output that the old
+        // exit hook would regenerate during typegen.
+        await server?.stop()
+        server = undefined
+        const index = join(publicDir, "llms.txt")
+        rmSync(index)
+        await run([next, "typegen"], consumer)
+        expect(existsSync(index)).toBe(false)
       }
       record({ status: "pass" })
     } catch (error) {
