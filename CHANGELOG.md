@@ -1,5 +1,11 @@
 # next-with-text
 
+## 0.4.4
+
+### Patch Changes
+
+- a75b655: Fix `next typegen` on clean checkouts. The command now emits route types without creating the Markdown handler or using stale build manifests to regenerate public files.
+
 ## 0.4.3
 
 ### Patch Changes
