@@ -13,12 +13,22 @@ export type AdapterField = "stable" | "experimental"
 
 export function nextBuildProject(): string | undefined {
   const entry = require.main?.filename
-  if (!entry?.endsWith(join("next", "dist", "bin", "next"))) {
-    return
+  // A workspace can launch a CLI with a different Next peer from its parent.
+  // For programmatic builds, check the peer resolved from the working directory.
+  let path: string
+  if (entry?.endsWith(join("next", "dist", "bin", "next"))) {
+    path = join(dirname(entry), "../build/build-context.js")
+  } else {
+    try {
+      path = require.resolve("next/dist/build/build-context.js", {
+        paths: [process.cwd()],
+      })
+    } catch {
+      return
+    }
   }
-  // The CLI sets this on its own Next instance before loading next.config.
-  // A workspace can launch an app with a different Next peer from its parent.
-  const path = join(dirname(entry), "../build/build-context.js")
+  // The build assigns dir before loading next.config. Merely loading the
+  // module (as config readers can do) doesn't start a production build.
   const build = require.cache[path]?.exports as
     | { NextBuildContext?: { dir?: unknown } }
     | undefined

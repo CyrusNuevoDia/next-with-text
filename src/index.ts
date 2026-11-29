@@ -83,7 +83,13 @@ export function withText(
       return base
     }
 
-    const dir = (phase === PHASE_BUILD && nextBuildProject()) || process.cwd()
+    // Typegen loads the production phase without starting a build. Workers
+    // replaying build config inherit the project captured by the build owner.
+    const buildProject =
+      phase === PHASE_BUILD
+        ? (nextBuildProject() ?? inheritedBuild()?.projectDir)
+        : undefined
+    const dir = buildProject ?? process.cwd()
     const distDir = resolve(dir, base.distDir ?? ".next")
     const appRoutes = userAppRoutes(dir)
     if (phase === PHASE_DEV) {
@@ -126,7 +132,7 @@ export function withText(
         ...new Set([...(base.serverExternalPackages ?? []), CONVERTER]),
       ],
     }
-    if (phase === PHASE_BUILD) {
+    if (buildProject) {
       config.outputFileTracingIncludes = traceConverter(
         base.outputFileTracingIncludes,
         dir
@@ -156,9 +162,7 @@ function configureBuild(
     process.env.NEXT_ADAPTER_PATH
   // Turbopack replays raw config after modifyConfig without calling the
   // adapter again. Only the adapter may replace the final build directory.
-  const previous = process.env[PAYLOAD_ENV]
-    ? (JSON.parse(process.env[PAYLOAD_ENV]) as BuildPayload)
-    : undefined
+  const previous = inheritedBuild()
   const payload = {
     distDir:
       upstream && previous?.projectDir === dir
@@ -190,6 +194,11 @@ function configureBuild(
   process.env[ADAPTER_ENV] = upstream
   process.env.NEXT_WITH_TEXT_ADAPTER_FIELD = field
   return registerAdapter(config, join(moduleDir, "adapter.cjs"), field)
+}
+
+function inheritedBuild(): BuildPayload | undefined {
+  const payload = process.env[PAYLOAD_ENV]
+  return payload ? (JSON.parse(payload) as BuildPayload) : undefined
 }
 
 const OWNER_ENV = "NEXT_WITH_TEXT_BUILD_OWNER"
@@ -288,13 +297,9 @@ function manifestForRewrites(
   if (phase !== PHASE_BUILD) {
     return generatedManifest(dir, distDir)
   }
-  const payload = JSON.parse(
-    process.env[PAYLOAD_ENV] ?? "{}"
-  ) as Partial<BuildPayload>
+  const payload = inheritedBuild()
   const finalDistDir =
-    payload.projectDir === dir && payload.distDir
-      ? resolve(dir, payload.distDir)
-      : distDir
+    payload?.projectDir === dir ? resolve(dir, payload.distDir) : distDir
   return generatedManifest(dir, finalDistDir)
 }
 
