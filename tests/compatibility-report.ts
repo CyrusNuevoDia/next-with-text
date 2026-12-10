@@ -25,10 +25,19 @@ export const SECURITY_ADVISORY =
   "https://github.com/vercel/next.js/releases/tag/v16.4.5"
 
 // Preserve the published historical roster even if the registry response is truncated.
-const HISTORICAL = [11, 7, 12, 8, 6].flatMap((last, minor) =>
+const HISTORICAL = [11, 7, 12, 8, 6, 1].flatMap((last, minor) =>
   Array.from({ length: last + 1 }, (_, patch) => `16.${minor}.${patch}`)
 )
-const CHECKPOINTS = ["16.0.0", "16.1.0", "16.2.0", "16.3.0", "16.3.7", "16.3.8"]
+const CHECKPOINTS = [
+  "16.0.0",
+  "16.1.0",
+  "16.2.0",
+  "16.3.0",
+  "16.3.7",
+  "16.3.8",
+  "16.5.0",
+  "16.5.1",
+]
 
 type Plan = { digest: string; sha: string; versions: string[] }
 
