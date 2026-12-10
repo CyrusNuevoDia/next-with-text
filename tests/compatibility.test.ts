@@ -35,8 +35,11 @@ const ENABLED =
 const MODE = process.env.NEXT_COMPAT_MODE ?? "plain"
 const FROM_PARENT = process.env.NEXT_COMPAT_FROM_PARENT === "1"
 const BASE_PATH = process.env.NEXT_COMPAT_BASE_PATH === "1"
-const REGRESSION_CASE =
+const INDEX_REGRESSION =
   VERSION === "16.4.6" && BUNDLER === "turbopack" && MODE === "plain"
+// Typegen has no bundler selection. The plain build leaves its manifests in
+// the same directory that typegen uses, even when an adapter would move them.
+const CHECK_TYPEGEN = BUNDLER === "turbopack" && MODE === "plain"
 const DIST_DIR = MODE === "adapter" ? ".compat-next-final" : ".compat-next"
 const EXACT_NEXT_VERSION = /^16\.\d+\.\d+$/
 
@@ -228,7 +231,7 @@ test.skipIf(!ENABLED)(
       cpSync(join(ROOT, "tests", "fixtures", "compatibility"), consumer, {
         recursive: true,
       })
-      if (REGRESSION_CASE) {
+      if (INDEX_REGRESSION) {
         // Webpack's prerenderer fails on this route before generation runs.
         const pageDir = join(consumer, "app", "index", "extra")
         mkdirSync(pageDir, { recursive: true })
@@ -292,7 +295,7 @@ test.skipIf(!ENABLED)(
       expect(await run([next, "build", "--help"], consumer)).toContain(
         `--${BUNDLER}`
       )
-      if (REGRESSION_CASE) {
+      if (CHECK_TYPEGEN) {
         await run([next, "typegen"], consumer)
         expect(
           existsSync(join(consumer, DIST_DIR, "types", "routes.d.ts"))
@@ -346,7 +349,7 @@ test.skipIf(!ENABLED)(
       const markdown = (file: string) =>
         readFileSync(join(publicDir, file), "utf8")
       expect(markdown("index.md")).toContain("COMPAT_PUBLIC_HOME")
-      if (REGRESSION_CASE) {
+      if (INDEX_REGRESSION) {
         expect(markdown("index/extra.md")).toContain("COMPAT_NESTED_INDEX")
       }
       expect(markdown("notes/alpha.md")).toContain("COMPAT_MD_NOTE_alpha")
@@ -447,7 +450,7 @@ test.skipIf(!ENABLED)(
           await invalid.stop()
         }
       }
-      if (REGRESSION_CASE) {
+      if (CHECK_TYPEGEN) {
         // Keep the real build's manifests and remove an output that the old
         // exit hook would regenerate during typegen.
         await server?.stop()
